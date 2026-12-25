@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ENRIカード集めラリー</title>
+    <style>
+        body { font-family: 'Helvetica Neue', Arial, sans-serif; text-align: center; background: #f4f6f9; padding: 20px; color: #333; }
+        .container { max-width: 500px; margin: 0 auto; background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); }
+        h1 { font-size: 22px; color: #2c3e50; margin-bottom: 20px; }
+        .section-box { background: #eef2f7; padding: 20px; border-radius: 8px; margin-bottom: 25px; }
+        .section-box p { margin: 0 0 10px 0; font-weight: bold; color: #34495e; }
+        input[type="text"] { width: 80%; padding: 12px; font-size: 16px; border: 2px solid #cbd5e1; border-radius: 6px; text-align: center; text-transform: uppercase; }
+        button { margin-top: 10px; background: #3498db; color: white; border: none; padding: 12px 24px; font-size: 16px; border-radius: 6px; cursor: pointer; font-weight: bold; width: 85%; }
+        button:hover { background: #2980b9; }
+        .sub-text { font-size: 11px; color: #7f8c8d; font-weight: normal; margin-bottom: 8px; }
+        .card-container { display: flex; flex-wrap: wrap; justify-content: center; gap: 15px; margin-top: 20px; }
+        .card-wrapper { width: 140px; text-align: center; margin-bottom: 15px; }
+        .card-img { width: 140px; height: 196px; object-fit: cover; border-radius: 6px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); display: block; }
+        .card-img.locked { filter: grayscale(100%) brightness(40%); opacity: 0.5; }
+        .card-name { font-size: 12px; font-weight: bold; margin-top: 6px; color: #2c3e50; }
+        .download-btn { display: inline-block; margin-top: 5px; background: #2ecc71; color: white; text-decoration: none; padding: 4px 10px; font-size: 11px; border-radius: 4px; font-weight: bold; }
+        .manual-trigger { background: #95a5a6; font-size: 13px; padding: 8px 16px; margin-bottom: 20px; width: auto; }
+        /* コンプリート看板用スタイル */
+        .complete-banner { background: linear-gradient(135deg, #f1c40f, #e67e22); color: white; padding: 15px; border-radius: 8px; font-weight: bold; margin-bottom: 25px; animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.02); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>ENRI・カードラリー</h1>
+        
+        <!-- 全コンプリート時に自動で出現するお祝いメッセージ -->
+        <div id="completeBanner" class="complete-banner" style="display: none;">
+            🎉 全チェックポイント達成！コンプリート！ 🎉
+        </div>
+
+        <!-- パスワード入力エリア -->
+        <div id="inputSection" class="section-box" style="display: none;">
+            <p id="targetLocationName">ーーのカードを入手</p>
+            <p class="sub-text">現地の看板に書かれているパスワードを入力してください</p>
+            <input type="text" id="passwordInput" placeholder="パスワードを入力">
+            <button onclick="checkPassword()">カードをゲット！</button>
+        </div>
+
+        <!-- QRコードが読めない人用エリア -->
+        <div id="manualSection" class="section-box" style="display: none;">
+            <p>📍 チェックポイントの手動入力</p>
+            <p class="sub-text">ポスターに書かれている「場所のコード」を入力してください</p>
+            <input type="text" id="manualCodeInput" placeholder="例: card_A">
+            <button onclick="triggerManualCheckpoint()" style="background: #e67e22;">場所を確認する</button>
+        </div>
+        <button id="toggleManualBtn" class="manual-trigger" onclick="document.getElementById('manualSection').style.display='block'; this.style.display='none';">📷 QRコードが読み込めない方はこちら</button>
+
+        <h2>コレクション（画像をタップで保存）</h2>
+        <div class="card-container" id="collection"></div>
+    </div>
+
+    <script>
+        // ========================================================
+        // ★ここを自由に変更・追加できます★
+        // ========================================================
+        const GAME_CONFIG = {
+            'card_A': { name: '会議室A',     pass: 'APPLE',   img: 'card_A.png' },
+            'card_B': { name: '食堂',         pass: 'RAMEN',   img: 'card_B.png' },
+            'card_C': { name: '受付ロビー',   pass: 'WELCOME', img: 'card_C.png' }
+            // 💡 増やしたい場合は、上の行の末尾に「,」をつけて、以下のようにコピペして追加するだけ！
+            // 'card_D': { name: 'リフレッシュ室', pass: 'COFFEE', img: 'card_D.webp' }
+        };
+
+        // ★コンプリート賞（レアカード）の設定
+        const RARE_CARD = {
+            name: '✨ 【コンプリート記念】ゴールドレアカード',
+            img: 'card_rare.png' // 全箇所集めると自動でコレクションの最後にこの画像が出現します
+        };
+        // ========================================================
+
+        const urlParams = new URLSearchParams(window.location.search);
+        let activeId = urlParams.get('id');
+
+        if (activeId && GAME_CONFIG[activeId]) {
+            showInputSection(activeId);
+        }
+
+        function showInputSection(id) {
+            activeId = id;
+            document.getElementById('inputSection').style.display = 'block';
+            document.getElementById('targetLocationName').innerText = `📍 ${GAME_CONFIG[id].name} のカード`;
+            document.getElementById('toggleManualBtn').style.display = 'none';
+            document.getElementById('manualSection').style.display = 'none';
+            document.getElementById('inputSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function triggerManualCheckpoint() {
+            const inputCode = document.getElementById('manualCodeInput').value.trim();
+            if (GAME_CONFIG[inputCode]) {
+                showInputSection(inputCode);
+            } else {
+                alert("❌ 正しい「場所のコード」ではありません。");
+            }
+        }
+
+        function checkPassword() {
+            const userInput = document.getElementById('passwordInput').value.trim().toUpperCase();
+            const correctPass = GAME_CONFIG[activeId].pass;
+
+            if (userInput === correctPass) {
+                let myCards = JSON.parse(localStorage.getItem('company_final_rally_v2')) || [];
+                if (!myCards.includes(activeId)) {
+                    myCards.push(activeId);
+                    localStorage.setItem('company_final_rally_v2', JSON.stringify(myCards));
+                    alert(`🎉 正解！「${GAME_CONFIG[activeId].name}」のカードを獲得しました！`);
+                } else {
+                    alert("このカードはすでに持っています！");
+                }
+                window.location.href = window.location.pathname;
+            } else {
+                alert("❌ パスワードが違います。");
+            }
+        }
+
+        // 画面へのコレクション表示（通常カード ＋ レアカード判定）
+        const collectionDiv = document.getElementById('collection');
+        let myCards = JSON.parse(localStorage.getItem('company_final_rally_v2')) || [];
+        
+        // 全箇所集まったかチェック
+        const isAllComplete = Object.keys(GAME_CONFIG).every(id => myCards.includes(id));
+        if (isAllComplete) {
+            document.getElementById('completeBanner').style.display = 'block';
+        }
+
+        // 1. 通常カードの表示
+        Object.keys(GAME_CONFIG).forEach(id => {
+            const cardData = GAME_CONFIG[id];
+            createCardElement(cardData.img, cardData.name, myCards.includes(id));
+        });
+
+        // 2. コンプリートレアカードの表示（全箇所集まった時だけ出現）
+        if (isAllComplete) {
+            createCardElement(RARE_CARD.img, RARE_CARD.name, true);
+        }
+
+        // カード要素を作成して画面に追加する共通関数
+        function createCardElement(imgSrc, cardName, isObtained) {
+            const wrapper = document.createElement('div');
+            wrapper.classList.add('card-wrapper');
+            
+            const imgEl = document.createElement('img');
+            imgEl.src = imgSrc;
+            imgEl.classList.add('card-img');
+            
+            if (isObtained) {
+                wrapper.appendChild(imgEl);
+                const nameEl = document.createElement('div');
+                nameEl.classList.add('card-name');
+                nameEl.innerText = cardName;
+                wrapper.appendChild(nameEl);
+                
+                const dlBtn = document.createElement('a');
+                dlBtn.href = imgSrc;
+                dlBtn.download = imgSrc;
+                dlBtn.classList.add('download-btn');
+                dlBtn.innerText = '💾 画像を保存';
+                wrapper.appendChild(dlBtn);
+            } else {
+                imgEl.classList.add('locked');
+                wrapper.appendChild(imgEl);
+                const nameEl = document.createElement('div');
+                nameEl.classList.add('card-name');
+                nameEl.style.color = '#94a3b8';
+                nameEl.innerText = '❓ 未入手';
+                wrapper.appendChild(nameEl);
+            }
+            collectionDiv.appendChild(wrapper);
+        }
+    </script>
+</body>
+</html>

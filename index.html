@@ -147,18 +147,18 @@
         function createCardElement(imgSrc, cardName, isObtained) {
             const wrapper = document.createElement('div');
             wrapper.classList.add('card-wrapper');
-            
-            const imgEl = document.createElement('img');
-            imgEl.src = imgSrc;
-            imgEl.classList.add('card-img');
-            
+
             if (isObtained) {
+                const imgEl = document.createElement('img');
+                imgEl.src = imgSrc;
+                imgEl.classList.add('card-img');
                 wrapper.appendChild(imgEl);
+
                 const nameEl = document.createElement('div');
                 nameEl.classList.add('card-name');
                 nameEl.innerText = cardName;
                 wrapper.appendChild(nameEl);
-                
+
                 const dlBtn = document.createElement('a');
                 dlBtn.href = imgSrc;
                 dlBtn.download = imgSrc;
@@ -166,15 +166,20 @@
                 dlBtn.innerText = '💾 画像を保存';
                 wrapper.appendChild(dlBtn);
             } else {
-                imgEl.classList.add('locked');
-                wrapper.appendChild(imgEl);
+                const lockedBox = document.createElement('div');
+                lockedBox.classList.add('card-locked-box');
+                lockedBox.innerText = '？';
+                wrapper.appendChild(lockedBox);
+                
                 const nameEl = document.createElement('div');
                 nameEl.classList.add('card-name');
                 nameEl.style.color = '#94a3b8';
-                nameEl.innerText = '❓ 未入手';
+                nameEl.innerText = '未入手';
                 wrapper.appendChild(nameEl);
             }
+
             collectionDiv.appendChild(wrapper);
+
         }
     </script>
 </body>
